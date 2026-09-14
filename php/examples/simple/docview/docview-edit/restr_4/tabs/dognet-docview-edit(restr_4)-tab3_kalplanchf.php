@@ -411,6 +411,8 @@ $(document).ready(function() {
                     d.kodchfact = selected.data().dognet_kalplanchf.kodchfact;
                     d.kodkalplan = selected.data().dognet_kalplanchf.kodkalplan;
                 }
+                console.log('editor_tab3_oplatachf >', 'kodchfact:', d.kodchfact);
+                console.log('editor_tab3_oplatachf >', 'kodkalplan:', d.kodkalplan);
             }
         },
         table: '#docview-edit-tab3_oplata',
