@@ -87,20 +87,20 @@
 
 #docview-edit-tab2_kalplans>thead>tr>th:nth-child(2),
 #docview-edit-tab2_kalplans>tbody>tr>td:nth-child(2) {
-    width: 5%;
+    width: 2%;
     text-align: center
 }
 
 #docview-edit-tab2_kalplans>thead>tr>th:nth-child(3),
 #docview-edit-tab2_kalplans>tbody>tr>td:nth-child(3) {
-    width: 48%;
-    text-align: left
+    width: 5%;
+    text-align: center
 }
 
 #docview-edit-tab2_kalplans>thead>tr>th:nth-child(4),
 #docview-edit-tab2_kalplans>tbody>tr>td:nth-child(4) {
-    width: 15%;
-    text-align: center
+    width: auto;
+    text-align: left
 }
 
 #docview-edit-tab2_kalplans>thead>tr>th:nth-child(5),
@@ -111,6 +111,12 @@
 
 #docview-edit-tab2_kalplans>thead>tr>th:nth-child(6),
 #docview-edit-tab2_kalplans>tbody>tr>td:nth-child(6) {
+    width: 15%;
+    text-align: center
+}
+
+#docview-edit-tab2_kalplans>thead>tr>th:nth-child(7),
+#docview-edit-tab2_kalplans>tbody>tr>td:nth-child(7) {
     width: 15 %;
     text-align: left
 }
