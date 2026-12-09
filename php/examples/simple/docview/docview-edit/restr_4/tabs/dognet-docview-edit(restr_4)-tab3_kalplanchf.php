@@ -1492,7 +1492,8 @@ $(document).ready(function() {
         syncChkAll_tab3_kalplanchf();
         // Галочка «вывести все записи» отражает текущий режим пагинации
         // (в т.ч. выбор «Все» в списке dataTables_length)
-        $('#docview-edit-tab3_kalplanchf-showall').prop('checked', table_tab3_kalplanchf.page.len() === -1);
+        $('#docview-edit-tab3_kalplanchf-showall').prop('checked', table_tab3_kalplanchf.page.len() ===
+            -1);
     });
     // ----- ----- ----- ----- ----- ----- ----- ----- ----- -----
     //
