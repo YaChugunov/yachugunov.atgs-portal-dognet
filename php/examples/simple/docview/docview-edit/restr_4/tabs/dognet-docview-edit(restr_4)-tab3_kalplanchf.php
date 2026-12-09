@@ -85,6 +85,41 @@ function ajaxRequest_sumallchf(data1, data2, data3, data4, responseHandler) {
     });
 
 }
+// Сумма счетов-фактур, отмеченных чекбоксами в таблице счетов-фактур (таб 3)
+function sumCheckedChf_tab3_kalplanchf() {
+    var cnt = 0;
+    var summa = 0;
+    var currency = '';
+    $('#docview-edit-tab3_kalplanchf tbody input.tab3-chf-chk:checked').each(function() {
+        var chf_summa = parseFloat($(this).attr('data-summa'));
+        if (!isNaN(chf_summa)) {
+            summa = summa + chf_summa;
+        }
+        if ($(this).attr('data-currency') != '') {
+            currency = $(this).attr('data-currency');
+        }
+        cnt++;
+    });
+    $('#sumctrl_checked_chf').html('Выбрано счетов-фактур: <b>' + cnt +
+        '</b>, сумма выбранных: <b>' +
+        $.fn.dataTable.render.number(' ', ',', 2, '').display(summa) + currency + '</b>');
+}
+// Отметить / снять все чекбоксы счетов-фактур в таблице
+function toggleAllChfChk_tab3_kalplanchf(checked) {
+    $('#docview-edit-tab3_kalplanchf tbody input.tab3-chf-chk').prop('checked', checked);
+    sumCheckedChf_tab3_kalplanchf();
+    syncChkAll_tab3_kalplanchf();
+}
+// Синхронизация чекбокса в заголовке столбца с чекбоксами строк
+function syncChkAll_tab3_kalplanchf() {
+    var all = $('#docview-edit-tab3_kalplanchf tbody input.tab3-chf-chk').length;
+    var checked = $('#docview-edit-tab3_kalplanchf tbody input.tab3-chf-chk:checked').length;
+    var head = $('#docview-edit-tab3_kalplanchf thead input.tab3-chf-chk-all');
+    head.prop('checked', all > 0 && checked === all);
+    if (head[0]) {
+        head[0].indeterminate = (checked > 0 && checked < all);
+    }
+}
 $(document).ready(function() {
 
     // СЧЕТА-ФАКТУРЫ : форма редактирования
@@ -213,7 +248,8 @@ $(document).ready(function() {
     // СЧЕТА-ФАКТУРЫ : таблица
     table_tab3_kalplanchf = $('#docview-edit-tab3_kalplanchf').DataTable({
 
-        dom: "<'row'<'col-sm-5'B><'col-sm-4'<'#toolbar_msg'>><'col-sm-3'>>" + "<'row'<'col-sm-12'tr>>" +
+        dom: "<'row'<'col-sm-5'B><'col-sm-4'<'#toolbar_msg'>><'col-sm-3'l>>" +
+            "<'row'<'col-sm-12'tr>>" +
             "<'row'<'col-sm-4'i><'col-sm-8'p>>",
         language: {
             url: "php/examples/simple/docview/docview-edit/dt_russian-tab3_kalplanchf.json"
@@ -230,8 +266,31 @@ $(document).ready(function() {
         },
         paging: true,
         pageLength: 5,
-        lengthChange: false,
+        lengthChange: true,
+        lengthMenu: [
+            [5, 10, 50, -1],
+            [5, 10, 50, "Все"]
+        ],
         columns: [{
+                // Колонка чекбоксов счетов-фактур (для подсчёта суммы отмеченных)
+                searchable: false,
+                orderable: false,
+                data: null,
+                render: function(data, type, row, meta) {
+                    var chf_summa = (row && row.dognet_kalplanchf) ?
+                        parseFloat(row.dognet_kalplanchf.chetfsumma) : NaN;
+                    if (isNaN(chf_summa)) {
+                        chf_summa = 0;
+                    }
+                    var currency = (row && row.dognet_spdened && row.dognet_spdened
+                            .short_code != null) ?
+                        row.dognet_spdened.short_code : ' р.';
+                    return '<input type="checkbox" class="tab3-chf-chk"' +
+                        ' data-summa="' + chf_summa + '"' +
+                        ' data-currency="' + currency + '">';
+                }
+            },
+            {
                 data: "dognet_kalplanchf.kodkalplan",
                 render: function(data, type, row) {
                     if (row.dognet_docbase.kodshab === "1" || row.dognet_docbase.kodshab ===
@@ -272,12 +331,12 @@ $(document).ready(function() {
         columnDefs: [{
                 orderable: true,
                 searchable: false,
-                targets: 0
+                targets: 1
             },
             {
                 orderable: false,
                 searchable: false,
-                targets: 1
+                targets: 2
             },
             {
                 orderable: false,
@@ -285,39 +344,17 @@ $(document).ready(function() {
                 render: function(data) {
                     return data;
                 },
-                targets: 2
+                targets: 3
             },
             {
                 orderable: true,
                 searchable: false,
                 type: "date",
-                targets: 3
-            },
-            {
-                orderable: false,
-                searchable: false,
                 targets: 4
             },
             {
                 orderable: false,
                 searchable: false,
-                render: function(data, type, row, meta) {
-                    if (data != null) {
-                        if (row.dognet_spdened.short_code != null) {
-                            return $.fn.dataTable.render.number(' ', ',', 2, '').display(data) +
-                                row.dognet_spdened.short_code;
-                        } else {
-                            return $.fn.dataTable.render.number(' ', ',', 2, '').display(data) +
-                                " р.";
-                        }
-                    } else {
-                        if (row.dognet_spdened.short_code != null) {
-                            return "0.00" + row.dognet_spdened.short_code;
-                        } else {
-                            return "0.00 р.";
-                        }
-                    }
-                },
                 targets: 5
             },
             {
@@ -341,12 +378,34 @@ $(document).ready(function() {
                     }
                 },
                 targets: 6
+            },
+            {
+                orderable: false,
+                searchable: false,
+                render: function(data, type, row, meta) {
+                    if (data != null) {
+                        if (row.dognet_spdened.short_code != null) {
+                            return $.fn.dataTable.render.number(' ', ',', 2, '').display(data) +
+                                row.dognet_spdened.short_code;
+                        } else {
+                            return $.fn.dataTable.render.number(' ', ',', 2, '').display(data) +
+                                " р.";
+                        }
+                    } else {
+                        if (row.dognet_spdened.short_code != null) {
+                            return "0.00" + row.dognet_spdened.short_code;
+                        } else {
+                            return "0.00 р.";
+                        }
+                    }
+                },
+                targets: 7
             }
         ],
         order: [
+            [4, 'desc'],
             [3, 'desc'],
-            [2, 'desc'],
-            [0, 'asc']
+            [1, 'asc']
         ],
         buttons: [{
                 text: '<span class="glyphicon glyphicon-refresh"></span>',
@@ -396,6 +455,17 @@ $(document).ready(function() {
         ]
     });
     //
+    // ----- ----- ----- ----- ----- ----- ----- ----- ----- -----
+    // Чекбокс в заголовке столбца: отметить / снять все счета-фактуры
+    $('#docview-edit-tab3_kalplanchf thead input.tab3-chf-chk-all').on('change', function() {
+        toggleAllChfChk_tab3_kalplanchf(this.checked);
+    });
+    // Чекбокс «вывести все записи»: отключает постраничный вывод, чтобы можно было отметить
+    // и просуммировать любые строки таблицы (не только на текущей странице)
+    var tab3_kalplanchf_pagelen = table_tab3_kalplanchf.page.len();
+    $('#docview-edit-tab3_kalplanchf-showall').on('change', function() {
+        table_tab3_kalplanchf.page.len(this.checked ? -1 : tab3_kalplanchf_pagelen).draw();
+    });
     // ----- ----- ----- ----- ----- ----- ----- ----- ----- -----
     //
     // ОПЛАТА СЧЕТОВ-ФАКТУР : форма редактирования
@@ -1406,7 +1476,23 @@ $(document).ready(function() {
 
         ajaxRequest_sumallchf(null, uniqueID, kodkalplan, null, 'sumallchf');
 
-
+        // Чекбоксы счетов-фактур: строки перерисовываются — обработчики привязываем заново.
+        // mousedown/click гасим, чтобы клик по чекбоксу не выделял строку (расширение Select).
+        $('#docview-edit-tab3_kalplanchf tbody input.tab3-chf-chk')
+            .off('.chfchk')
+            .on('mousedown.chfchk click.chfchk', function(e) {
+                e.stopPropagation();
+            })
+            .on('change.chfchk', function() {
+                sumCheckedChf_tab3_kalplanchf();
+                syncChkAll_tab3_kalplanchf();
+            });
+        // Сумма по отмеченным чекбоксам и состояние чекбокса в заголовке столбца
+        sumCheckedChf_tab3_kalplanchf();
+        syncChkAll_tab3_kalplanchf();
+        // Галочка «вывести все записи» отражает текущий режим пагинации
+        // (в т.ч. выбор «Все» в списке dataTables_length)
+        $('#docview-edit-tab3_kalplanchf-showall').prop('checked', table_tab3_kalplanchf.page.len() === -1);
     });
     // ----- ----- ----- ----- ----- ----- ----- ----- ----- -----
     //
@@ -1688,17 +1774,78 @@ include ($_SERVER['DOCUMENT_ROOT'].'/dognet/php/examples/simple/docview/docview-
 <section>
     <link rel="stylesheet"
           href="http://<?php echo $_SERVER['HTTP_HOST']; ?>/dognet/php/examples/simple/docview/docview-edit/restr_4/tabs/css/docview-edit-tab3_kalplanchf.css">
+    <style>
+    /* Таб 3: добавлен первый столбец с чекбоксами — переопределяем ширины колонок */
+    /* Выбор числа строк на странице (dataTables_length) — выравниваем по правому краю таблицы */
+    #docview-edit-tab3_kalplanchf_length {
+        float: right;
+        text-align: right
+    }
+
+    #docview-edit-tab3_kalplanchf>thead>tr>th:nth-child(1),
+    #docview-edit-tab3_kalplanchf>tbody>tr>td:nth-child(1) {
+        width: 3%;
+        text-align: center
+    }
+
+    #docview-edit-tab3_kalplanchf>thead>tr>th:nth-child(2),
+    #docview-edit-tab3_kalplanchf>tbody>tr>td:nth-child(2) {
+        width: 5%;
+        text-align: center
+    }
+
+    #docview-edit-tab3_kalplanchf>thead>tr>th:nth-child(3),
+    #docview-edit-tab3_kalplanchf>tbody>tr>td:nth-child(3) {
+        width: 12%;
+        text-align: center
+    }
+
+    #docview-edit-tab3_kalplanchf>thead>tr>th:nth-child(4),
+    #docview-edit-tab3_kalplanchf>tbody>tr>td:nth-child(4) {
+        width: 5%;
+        text-align: center
+    }
+
+    #docview-edit-tab3_kalplanchf>thead>tr>th:nth-child(5),
+    #docview-edit-tab3_kalplanchf>tbody>tr>td:nth-child(5) {
+        width: 8%;
+        text-align: center
+    }
+
+    #docview-edit-tab3_kalplanchf>thead>tr>th:nth-child(6),
+    #docview-edit-tab3_kalplanchf>tbody>tr>td:nth-child(6) {
+        width: 40%;
+        text-align: left
+    }
+
+    #docview-edit-tab3_kalplanchf>thead>tr>th:nth-child(7),
+    #docview-edit-tab3_kalplanchf>tbody>tr>td:nth-child(7),
+    #docview-edit-tab3_kalplanchf>thead>tr>th:nth-child(8),
+    #docview-edit-tab3_kalplanchf>tbody>tr>td:nth-child(8) {
+        width: 13.5%;
+        text-align: left
+    }
+    </style>
     <div class="" style="padding-left:5px; padding-right:5px">
         <div class="space30"></div>
         <h3 class="parent-title space20">Счета-фактуры <span id="sumctrl_chf_title"
                   style="font-weight:300; font-size:0.9em; float:right; padding-right:10px"></span></h3>
         <div class="demo-html"></div>
+        <div class="checkbox" style="margin:0 0 6px 0; font-weight:300">
+            <label>
+                <input type="checkbox" id="docview-edit-tab3_kalplanchf-showall" class="tab3-chf-showall">
+                Вывести все записи без разбивки на страницы
+            </label>
+        </div>
         <table id="docview-edit-tab3_kalplanchf" class="table table-responsive table-bordered display compact"
                cellspacing="0" width="100%">
             <thead>
                 <tr>
+                    <th class="text-center" title="Отметить / снять все счета-фактуры">
+                        <input type="checkbox" class="tab3-chf-chk-all">
+                    </th>
                     <th>Этап</th>
-                    <th>ID счета-фактуры</th>
+                    <th>ID СФ</th>
                     <th>№</th>
                     <th>Дата</th>
                     <th>Комментарий</th>
@@ -1707,6 +1854,10 @@ include ($_SERVER['DOCUMENT_ROOT'].'/dognet/php/examples/simple/docview/docview-
                 </tr>
             </thead>
         </table>
+        <div id="sumctrl_checked_chf" class="text-right"
+             style="padding:6px 2px 0; font-size:1.05em; font-weight:300; color:#333">
+            Выбрано счетов-фактур: <b>0</b>, сумма выбранных: <b>0,00</b>
+        </div>
         <?php
         // ----- ----- ----- ----- -----
         // Таблицы оплат и авансов
