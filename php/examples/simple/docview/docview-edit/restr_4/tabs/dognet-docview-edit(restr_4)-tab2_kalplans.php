@@ -215,6 +215,44 @@ function converttime(onetime, day, month, year) {
 //
 // ----- ----- ----- ----- ----- ----- ----- ----- ----- -----
 //
+// Сумма этапов, отмеченных чекбоксами в таблице этапов (таб 2)
+function sumCheckedStages_tab2_kalplans() {
+    var cnt = 0;
+    var summa = 0;
+    var currency = '';
+    $('#docview-edit-tab2_kalplans tbody input.tab2-stage-chk:checked').each(function() {
+        var stage_summa = parseFloat($(this).attr('data-summa'));
+        if (!isNaN(stage_summa)) {
+            summa = summa + stage_summa;
+        }
+        if ($(this).attr('data-currency') != '') {
+            currency = $(this).attr('data-currency');
+        }
+        cnt++;
+    });
+    $('#sumctrl_checked').html('Выбрано этапов: <b>' + cnt +
+        '</b>, сумма выбранных этапов: <b>' +
+        $.fn.dataTable.render.number(' ', ',', 2, '').display(summa) + currency + '</b>');
+}
+// Отметить / снять все чекбоксы этапов в таблице
+function toggleAllStageChk_tab2_kalplans(checked) {
+    $('#docview-edit-tab2_kalplans tbody input.tab2-stage-chk').prop('checked', checked);
+    sumCheckedStages_tab2_kalplans();
+    syncStageChkAll_tab2_kalplans();
+}
+// Синхронизация чекбокса в заголовке столбца с чекбоксами строк
+function syncStageChkAll_tab2_kalplans() {
+    var all = $('#docview-edit-tab2_kalplans tbody input.tab2-stage-chk').length;
+    var checked = $('#docview-edit-tab2_kalplans tbody input.tab2-stage-chk:checked').length;
+    var head = $('#docview-edit-tab2_kalplans thead input.tab2-stage-chk-all');
+    head.prop('checked', all > 0 && checked === all);
+    if (head[0]) {
+        head[0].indeterminate = (checked > 0 && checked < all);
+    }
+}
+//
+// ----- ----- ----- ----- ----- ----- ----- ----- ----- -----
+//
 $(document).ready(function() {
     // ----- ----- ----- ----- ----- ----- ----- ----- ----- -----
     editor_tab2_kalplans = new $.fn.dataTable.Editor({
@@ -965,6 +1003,25 @@ $(document).ready(function() {
         },
         serverSide: true,
         columns: [{
+                // Колонка чекбоксов этапов (для подсчёта суммы отмеченных)
+                searchable: false,
+                orderable: false,
+                data: null,
+                render: function(data, type, row, meta) {
+                    var stage_summa = (row && row.dognet_dockalplan) ?
+                        parseFloat(row.dognet_dockalplan.summastage) : NaN;
+                    if (isNaN(stage_summa)) {
+                        stage_summa = 0;
+                    }
+                    var currency = (row && row.dognet_spdened && row.dognet_spdened
+                            .short_code) ?
+                        row.dognet_spdened.short_code : '';
+                    return '<input type="checkbox" class="tab2-stage-chk"' +
+                        ' data-summa="' + stage_summa + '"' +
+                        ' data-currency="' + currency + '">';
+                }
+            },
+            {
                 class: "details-control",
                 searchable: false,
                 orderable: false,
@@ -997,11 +1054,6 @@ $(document).ready(function() {
         columnDefs: [{
                 orderable: false,
                 searchable: false,
-                targets: 0
-            },
-            {
-                orderable: false,
-                searchable: false,
                 targets: 1
             },
             {
@@ -1022,6 +1074,11 @@ $(document).ready(function() {
             {
                 orderable: false,
                 searchable: false,
+                targets: 5
+            },
+            {
+                orderable: false,
+                searchable: false,
                 render: function(data, type, row, meta) {
                     if (data != null) {
                         return $.fn.dataTable.render.number(' ', ',', 2, '').display(data) + row
@@ -1030,11 +1087,11 @@ $(document).ready(function() {
                         return "0.00" + row.dognet_spdened.short_code;
                     }
                 },
-                targets: 5
+                targets: 6
             }
         ],
         order: [
-            [1, "asc"]
+            [2, "asc"]
         ],
         select: true,
         processing: false,
@@ -1118,10 +1175,27 @@ $(document).ready(function() {
 
         },
         drawCallback: function() {
-
+            // Строки таблицы перерисовываются, поэтому обработчики чекбоксов привязываем заново.
+            // mousedown/click гасим, чтобы не раскрывалась child-строка и не выделялась строка таблицы.
+            $('#docview-edit-tab2_kalplans tbody input.tab2-stage-chk')
+                .off('.tab2chk')
+                .on('mousedown.tab2chk click.tab2chk', function(e) {
+                    e.stopPropagation();
+                })
+                .on('change.tab2chk', function() {
+                    sumCheckedStages_tab2_kalplans();
+                    syncStageChkAll_tab2_kalplans();
+                });
+            // Сумма по отмеченным чекбоксам и состояние чекбокса в заголовке столбца
+            sumCheckedStages_tab2_kalplans();
+            syncStageChkAll_tab2_kalplans();
         }
     });
     // ----- ----- ----- ----- ----- ----- ----- ----- ----- -----
+    // Чекбокс в заголовке столбца: отметить / снять все этапы
+    $('#docview-edit-tab2_kalplans thead input.tab2-stage-chk-all').on('change', function() {
+        toggleAllStageChk_tab2_kalplans(this.checked);
+    });
     //
     //
     // ----- -- ----- -- -----
@@ -1297,6 +1371,46 @@ include $_SERVER['DOCUMENT_ROOT'].'/dognet/php/examples/simple/docview/docview-e
 ?>
 <link rel="stylesheet"
       href="http://<?php echo $_SERVER['HTTP_HOST']; ?>/dognet/php/examples/simple/docview/docview-edit/restr_4/tabs/css/docview-edit-tab2_kalplans.css">
+<style>
+/* Таб 2: добавлен первый столбец с чекбоксами — переопределяем ширины колонок */
+#docview-edit-tab2_kalplans>thead>tr>th:nth-child(1),
+#docview-edit-tab2_kalplans>tbody>tr>td:nth-child(1) {
+    width: 3%;
+    text-align: center
+}
+
+#docview-edit-tab2_kalplans>thead>tr>th:nth-child(2),
+#docview-edit-tab2_kalplans>tbody>tr>td:nth-child(2) {
+    width: 2%;
+    text-align: center
+}
+
+#docview-edit-tab2_kalplans>thead>tr>th:nth-child(3),
+#docview-edit-tab2_kalplans>tbody>tr>td:nth-child(3) {
+    width: 5%;
+    text-align: center
+}
+
+#docview-edit-tab2_kalplans>thead>tr>th:nth-child(4),
+#docview-edit-tab2_kalplans>tbody>tr>td:nth-child(4) {
+    width: 45%;
+    text-align: left
+}
+
+#docview-edit-tab2_kalplans>thead>tr>th:nth-child(5),
+#docview-edit-tab2_kalplans>tbody>tr>td:nth-child(5),
+#docview-edit-tab2_kalplans>thead>tr>th:nth-child(6),
+#docview-edit-tab2_kalplans>tbody>tr>td:nth-child(6) {
+    width: 15%;
+    text-align: center
+}
+
+#docview-edit-tab2_kalplans>thead>tr>th:nth-child(7),
+#docview-edit-tab2_kalplans>tbody>tr>td:nth-child(7) {
+    width: 15%;
+    text-align: left
+}
+</style>
 <section>
     <div id="docview-tab2_kalplans" class="" style="padding:0 5px">
         <div class="space30"></div>
@@ -1307,6 +1421,9 @@ include $_SERVER['DOCUMENT_ROOT'].'/dognet/php/examples/simple/docview/docview-e
                cellspacing="0" width="100%">
             <thead>
                 <tr>
+                    <th class="text-center" title="Отметить / снять все этапы">
+                        <input type="checkbox" class="tab2-stage-chk-all">
+                    </th>
                     <th class="text-center"><span class='glyphicon glyphicon-option-vertical'></span></th>
                     <th class="text-center text-uppercase">Этап</th>
                     <th class="text-uppercase">Наименование</th>
@@ -1316,6 +1433,10 @@ include $_SERVER['DOCUMENT_ROOT'].'/dognet/php/examples/simple/docview/docview-e
                 </tr>
             </thead>
         </table>
+        <div id="sumctrl_checked" class="text-right"
+             style="padding:6px 2px 0; font-size:1.05em; font-weight:300; color:#333">
+            Выбрано этапов: <b>0</b>, сумма выбранных этапов: <b>0,00</b>
+        </div>
     </div>
     <span id="ajaxResponseOut1" style="display:none"></span>
     <span id="ajaxResponseOut2" style="display:none"></span>
