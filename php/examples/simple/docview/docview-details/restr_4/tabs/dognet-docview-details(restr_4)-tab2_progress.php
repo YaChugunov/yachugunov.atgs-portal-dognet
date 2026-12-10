@@ -131,6 +131,33 @@
                 </tr>
             </tfoot>
         </table>
+        <?php
+        # ----- ----- ----- ----- -----
+        # Кнопка экспорта содержимого таблицы #docview-details-tab2 в Excel (.xlsx)
+        # Обработчик: tabs/process/dognet-docview-details-tab2_progress-export-xlsx.php
+        # Путь строим от каталога этого файла: карточка открывается и через роутер
+        # /dognet/dognet-docview.php?docview_type=details, поэтому путь от страницы не годится
+        $__exportKoddoc = (isset($varKoddoc) && $varKoddoc != '') ? $varKoddoc : (isset($_SESSION['uniqueID']) ? $_SESSION['uniqueID'] : '');
+        $__exportFile = __DIR__ . "/process/dognet-docview-details-tab2_progress-export-xlsx.php";
+        $__exportPath = str_replace("\\", "/", $__exportFile);
+        $__docRoot = str_replace("\\", "/", rtrim($_SERVER['DOCUMENT_ROOT'], "/\\"));
+        if ($__docRoot !== '' && strpos($__exportPath, $__docRoot) === 0) {
+            $__exportPath = substr($__exportPath, strlen($__docRoot));
+        } elseif (strpos($__exportPath, "/dognet/") !== false) {
+            # страховка на случай несовпадения DOCUMENT_ROOT с реальным путём
+            $__exportPath = substr($__exportPath, strpos($__exportPath, "/dognet/"));
+        }
+        $__exportUrl = "http://" . $_SERVER['HTTP_HOST']
+            . implode("/", array_map('rawurlencode', explode("/", $__exportPath)));
+        ?>
+        <div class="docview-details-tab2-export" style="padding:8px 0 12px 0">
+            <a class="btn btn-default btn-sm" id="docview-details-tab2-export-xlsx"
+               href="<?php echo $__exportUrl; ?>?koddoc=<?php echo rawurlencode($__exportKoddoc); ?>"
+               target="_blank"
+               title="Экспорт таблицы «Выполнение по этапам» в Excel (.xlsx)">
+                <span class="glyphicon glyphicon-download-alt"></span>&nbsp;Экспорт в Excel
+            </a>
+        </div>
         <table id="compact-legend-table" class="table table-responsive" cellspacing="0" width="100%">
             <tbody>
                 <tr>
